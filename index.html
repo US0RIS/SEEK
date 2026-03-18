@@ -300,6 +300,36 @@ body::before{content:'';position:fixed;inset:0;background:url("data:image/svg+xm
 .mb-s{background:none;border:1px solid var(--border);color:var(--text-dim)}.mb-s:hover{border-color:var(--border-hover);color:var(--text)}
 .mb-p{background:var(--accent);border:none;color:var(--bg);font-weight:500}.mb-p:hover{background:#d4ff4e}
 
+/* ═══ Context Menu ═══ */
+.ctx{position:fixed;z-index:600;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;min-width:180px;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:ctxIn .15s var(--bounce) both;display:none}
+.ctx.on{display:block}
+@keyframes ctxIn{from{opacity:0;transform:scale(.95) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.ctx-item{padding:7px 12px;font-size:10px;color:var(--text-dim);cursor:pointer;border-radius:6px;display:flex;align-items:center;gap:8px;transition:all .12s var(--ease)}
+.ctx-item:hover{background:var(--surface2);color:var(--text);padding-left:16px}
+.ctx-item svg{width:13px;height:13px;flex-shrink:0;opacity:.4}
+.ctx-item:hover svg{opacity:.7}
+.ctx-sep{height:1px;background:var(--border);margin:3px 8px}
+.ctx-item.danger:hover{background:rgba(255,107,107,.08);color:var(--red)}
+.ctx-item.danger:hover svg{opacity:.8}
+
+/* ═══ Iframe Viewer ═══ */
+.iframe-wrap{width:100%;height:100%;position:relative;display:flex;flex-direction:column}
+.iframe-bar{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--surface2);border-bottom:1px solid var(--border);flex-shrink:0;animation:fadeSlide .2s var(--ease) both}
+.iframe-url{flex:1;font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iframe-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--text-dim);font-family:'DM Mono',monospace;font-size:9px;cursor:pointer;transition:all .15s var(--ease)}
+.iframe-btn:hover{border-color:var(--border-hover);color:var(--text);background:var(--surface3)}
+.iframe-btn:active{transform:scale(.95)}
+.iframe-frame{flex:1;border:none;width:100%;background:#fff}
+.iframe-loading{display:flex;align-items:center;justify-content:center;flex:1;color:var(--text-muted);font-size:11px;gap:8px}
+.iframe-loading .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.iframe-error{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text-muted);font-size:11px;padding:24px;text-align:center}
+.iframe-error button{padding:6px 16px;border-radius:8px;border:none;background:var(--accent);color:var(--bg);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s var(--bounce)}
+.iframe-error button:hover{background:#d4ff4e;transform:scale(1.03)}
+
+/* Rename input */
+.rename-input{width:100%;padding:5px 8px;background:var(--bg);border:1px solid var(--accent-dim);border-radius:4px;color:var(--text);font-family:'DM Mono',monospace;font-size:11px;outline:none}
+
 @media(max-width:700px){
 .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:200;box-shadow:8px 0 24px rgba(0,0,0,.4)}
 .sidebar.collapsed{width:0;border:none}
@@ -362,6 +392,9 @@ body::before{content:'';position:fixed;inset:0;background:url("data:image/svg+xm
 </div>
 </div>
 
+<!-- Context Menu -->
+<div class="ctx" id="ctx"></div>
+
 <script>
 const EXT=`<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 const SRCH=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>`;
@@ -391,13 +424,55 @@ function goHome(){const t=gT(aTab);if(!t)return;t.v='home';t.q='';t.title='New T
 
 // Tabs
 let tabs=[],aTab=null,tCtr=0;
-function mkT(){return{id:++tCtr,title:'New Tab',q:'',st:'search',ti:0,pg:1,data:null,be:'',nav:[],ni:-1,v:'home',verb:false}}
+function mkT(){return{id:++tCtr,title:'New Tab',q:'',st:'search',ti:0,pg:1,data:null,be:'',nav:[],ni:-1,v:'home',verb:false,muted:false,pinned:false,url:''}}
 function gT(id){return tabs.find(t=>t.id===id)}
 function newTab(q){const t=mkT();tabs.push(t);renderBar();switchTab(t.id);if(q)search(t.id,q);return t.id}
 function closeTab(id,e){if(e)e.stopPropagation();if(tabs.length===1){tabs[0]=mkT();renderBar();switchTab(tabs[0].id);return}const el=document.querySelector(`[data-tid="${id}"]`);if(el){el.classList.add('leaving');setTimeout(()=>{const i=tabs.findIndex(t=>t.id===id);tabs=tabs.filter(t=>t.id!==id);document.getElementById('p-'+id)?.remove();if(aTab===id)switchTab(tabs[Math.min(i,tabs.length-1)].id);renderBar()},200)}else{const i=tabs.findIndex(t=>t.id===id);tabs=tabs.filter(t=>t.id!==id);document.getElementById('p-'+id)?.remove();if(aTab===id)switchTab(tabs[Math.min(i,tabs.length-1)].id);renderBar()}}
 function switchTab(id){aTab=id;document.querySelectorAll('.tpage').forEach(p=>p.classList.remove('active'));let pg=document.getElementById('p-'+id);if(!pg){pg=mkPage(id);document.getElementById('tc').appendChild(pg)}pg.classList.add('active');renderBar();const t=gT(id);document.getElementById('adr').value=t.q||'';updNav()}
 
-function renderBar(){const c=document.getElementById('sbTabs');c.innerHTML='';tabs.forEach((t,i)=>{const el=document.createElement('div');el.className='sb-tab'+(t.id===aTab?' active':'')+' entering';el.dataset.tid=t.id;el.onclick=()=>switchTab(t.id);el.style.animationDelay=i*.03+'s';el.innerHTML=`<span class="st-dot"></span><span class="st-title">${esc(t.title||'New Tab')}</span><span class="st-x" onclick="closeTab(${t.id},event)">✕</span>`;c.appendChild(el)})}
+function renderBar(){const c=document.getElementById('sbTabs');c.innerHTML='';tabs.forEach((t,i)=>{const el=document.createElement('div');el.className='sb-tab'+(t.id===aTab?' active':'')+' entering';el.dataset.tid=t.id;el.onclick=()=>switchTab(t.id);el.oncontextmenu=e=>{e.preventDefault();showCtx(e,t.id)};el.style.animationDelay=i*.03+'s';const icons=(t.muted?'<span style="opacity:.4;font-size:9px" title="Muted">🔇</span>':'')+(t.pinned?'<span style="opacity:.4;font-size:9px" title="Pinned">📌</span>':'');el.innerHTML=`<span class="st-dot"></span><span class="st-title">${icons}${esc(t.title||'New Tab')}</span>${t.pinned?'':`<span class="st-x" onclick="closeTab(${t.id},event)">✕</span>`}`;c.appendChild(el)})}
+
+// Context menu
+let ctxTid=null;
+function showCtx(e,tid){
+  ctxTid=tid;const t=gT(tid);if(!t)return;
+  const m=document.getElementById('ctx');
+  m.innerHTML=`
+    <div class="ctx-item" onclick="renameTab(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Rename tab</div>
+    <div class="ctx-item" onclick="dupTab(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate tab</div>
+    <div class="ctx-item" onclick="pinTab(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10l4-3"/></svg>${t.pinned?'Unpin tab':'Pin tab'}</div>
+    <div class="ctx-item" onclick="muteTab(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>${t.muted?'<line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>':''}</svg>${t.muted?'Unmute tab':'Mute tab'}</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" onclick="newTab()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New tab</div>
+    <div class="ctx-item" onclick="closeOther(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2v-4M9 21H5a2 2 0 01-2-2v-4"/></svg>Close other tabs</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item danger" onclick="closeTab(${tid})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Close tab</div>
+  `;
+  m.style.left=Math.min(e.clientX,window.innerWidth-190)+'px';
+  m.style.top=Math.min(e.clientY,window.innerHeight-280)+'px';
+  m.classList.add('on');
+}
+function hideCtx(){document.getElementById('ctx').classList.remove('on')}
+document.addEventListener('click',hideCtx);
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('.sb-tab'))hideCtx()});
+
+function renameTab(tid){
+  hideCtx();const t=gT(tid);if(!t)return;
+  const el=document.querySelector(`[data-tid="${tid}"] .st-title`);if(!el)return;
+  const old=t.title||'New Tab';
+  el.innerHTML=`<input class="rename-input" value="${esc(old)}" onblur="finishRename(${tid},this)" onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape'){this.value='';this.blur()}">`;
+  const inp=el.querySelector('input');inp.focus();inp.select();
+}
+function finishRename(tid,inp){
+  const t=gT(tid);if(!t)return;
+  const v=inp.value.trim();
+  if(v)t.title=v;
+  renderBar();
+}
+function dupTab(tid){hideCtx();const t=gT(tid);if(!t)return;const nid=newTab();const nt=gT(nid);if(nt&&t.q){search(nid,t.q)}}
+function pinTab(tid){hideCtx();const t=gT(tid);if(!t)return;t.pinned=!t.pinned;if(t.pinned){tabs=tabs.filter(x=>x.id!==tid);tabs.unshift(t)}renderBar()}
+function muteTab(tid){hideCtx();const t=gT(tid);if(!t)return;t.muted=!t.muted;renderBar()}
+function closeOther(tid){hideCtx();tabs=tabs.filter(t=>t.id===tid);document.querySelectorAll('.tpage').forEach(p=>{if(p.id!=='p-'+tid)p.remove()});renderBar();switchTab(tid)}
 
 function mkPage(id){const d=document.createElement('div');d.className='tpage';d.id='p-'+id;const t=gT(id);d.innerHTML=t.v==='home'?homeH(id):`<div class="rv"><div class="lbar" id="lb-${id}"></div><div id="rv-${id}"></div></div>`;return d}
 function homeH(id){return`<div class="home"><div class="logo">seek<span class="dot">.</span></div><div class="tagline">find &amp; open instantly</div><div class="hsearch"><input type="text" placeholder="Search the web..." onkeydown="if(event.key==='Enter')hSearch(${id},this.value)" id="hi-${id}"><button class="hbtn" onclick="hSearch(${id},document.getElementById('hi-${id}').value)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></button></div><div class="chips">${['latest tech news','weather today','javascript tutorials','best restaurants near me','AI research 2026','stock market'].map(s=>`<div class="chip" onclick="hSearch(${id},'${s}')">${s}</div>`).join('')}</div></div>`}
@@ -446,10 +521,122 @@ if(!org.length&&!ds)h+=`<div class="nores on"><span>∅</span>No results.</div>`
 if(d?.relatedSearches?.length){h+=`<div class="rel"><div class="rel-h">Related searches</div><div class="rel-g">${d.relatedSearches.map(r=>`<div class="rchip" onclick="search(${id},'${esc(r.query||'').replace(/'/g,"\\'")}')">${esc(r.query||'')}</div>`).join('')}</div></div>`}
 h+=`<div class="pgn">${t.pg>1?`<button onclick="pgGo(${id},${t.pg-1})">← Prev</button>`:''}`;for(let p=Math.max(1,t.pg-2);p<=t.pg+2;p++)h+=`<button class="${p===t.pg?'act':''}" onclick="pgGo(${id},${p})">${p}</button>`;h+=`<button onclick="pgGo(${id},${t.pg+1})">Next →</button></div>`;
 h+=rcH({title:'Full results on Google',url:`https://www.google.com/search?q=${encodeURIComponent(q)}`,snippet:'',isFallback:true},99,q);rv.innerHTML=h}
-function rcH(r,i,q){return`<div class="rc${r.isDirect?' dir':''}" style="animation-delay:${i*.04}s" onclick="window.open('${r.url}','_blank','noopener,noreferrer')"><span class="dbg">direct link</span>${r.date?`<div class="rc-date">${esc(r.date)}</div>`:''}<div class="rc-u"><img class="rc-fav" src="https://www.google.com/s2/favicons?domain=${dmn(r.url)}&sz=32" onerror="this.style.display='none'">${dmn(r.url)}</div><div class="rc-t">${esc(r.title)}</div><div class="rc-s">${hlq(r.snippet||'',q)}</div>${r.sitelinks?.length?`<div class="rc-sl">${r.sitelinks.map(s=>`<a href="${s.link}" target="_blank" onclick="event.stopPropagation()">${esc(s.title||'')}</a>`).join('')}</div>`:''}<div class="rc-ext">${EXT} new tab</div></div>`}
-function rImgs(d,q){const imgs=d?.images||[];if(!imgs.length)return'<div class="nores on"><span>∅</span>No images.</div>';return`<div class="rmeta">${imgs.length} images</div><div class="igrid">${imgs.map((m,i)=>`<div class="icard" style="animation-delay:${i*.025}s" onclick="window.open('${m.link||m.imageUrl}','_blank')"><img src="${m.thumbnailUrl||m.imageUrl}" loading="lazy" onerror="this.parentElement.style.display='none'"><div class="io"><span>${esc(m.title||'')}</span></div></div>`).join('')}</div>`}
-function rNews(d,q){const n=d?.news||d?.organic||[];if(!n.length)return'<div class="nores on"><span>∅</span>No news.</div>';return`<div class="rmeta">${n.length} articles</div>${n.map((x,i)=>`<div class="ncard" style="animation-delay:${i*.04}s" onclick="window.open('${x.link}','_blank')">${x.imageUrl?`<div class="nth"><img src="${x.imageUrl}" loading="lazy" onerror="this.parentElement.style.display='none'"></div>`:''}<div class="nbod"><div class="nsrc">${esc(x.source||dmn(x.link||''))}${x.date?` <span class="nt">· ${esc(x.date)}</span>`:''}</div><div class="ntt">${esc(x.title||'')}</div><div class="nsnip">${esc(x.snippet||'')}</div></div></div>`).join('')}`}
-function rVids(d,q){const v=d?.videos||[];if(!v.length)return'<div class="nores on"><span>∅</span>No videos.</div>';return`<div class="rmeta">${v.length} videos</div><div class="vgrid">${v.map((x,i)=>`<div class="vcard" style="animation-delay:${i*.04}s" onclick="window.open('${x.link}','_blank')"><div class="vth">${x.thumbnailUrl||x.imageUrl?`<img src="${x.thumbnailUrl||x.imageUrl}" loading="lazy">`:''} ${x.duration?`<span class="vdur">${esc(x.duration)}</span>`:''}</div><div class="vinf"><div class="vtit">${esc(x.title||'')}</div><div class="vmet">${esc(x.channel||x.source||'')}${x.date?` · ${esc(x.date)}`:''}</div></div></div>`).join('')}</div>`}
+function rcH(r,i,q){return`<div class="rc${r.isDirect?' dir':''}" style="animation-delay:${i*.04}s" onclick="openResult('${r.url}',${aTab})"><span class="dbg">direct link</span>${r.date?`<div class="rc-date">${esc(r.date)}</div>`:''}<div class="rc-u"><img class="rc-fav" src="https://www.google.com/s2/favicons?domain=${dmn(r.url)}&sz=32" onerror="this.style.display='none'">${dmn(r.url)}</div><div class="rc-t">${esc(r.title)}</div><div class="rc-s">${hlq(r.snippet||'',q)}</div>${r.sitelinks?.length?`<div class="rc-sl">${r.sitelinks.map(s=>`<a href="${s.link}" target="_blank" onclick="event.stopPropagation();openResult('${s.link}',${aTab})">${esc(s.title||'')}</a>`).join('')}</div>`:''}<div class="rc-ext">${EXT} open</div></div>`}
+
+// ═══ Iframe page opening ═══
+const CORS_PROXIES=['https://api.allorigins.win/raw?url='];
+
+function openResult(url,tabId){
+  const t=gT(tabId);
+  if(!t)return;
+  // Muted tabs just open externally
+  if(t.muted){window.open(url,'_blank','noopener,noreferrer');return}
+
+  t.url=url;t.title=dmn(url);t.v='iframe';
+  document.getElementById('adr').value=url;
+  renderBar();
+
+  let pg=document.getElementById('p-'+tabId);
+  if(pg)pg.remove();
+  pg=document.createElement('div');pg.className='tpage active';pg.id='p-'+tabId;
+  pg.innerHTML=`<div class="iframe-wrap">
+    <div class="iframe-bar">
+      <span class="iframe-url">${esc(url)}</span>
+      <button class="iframe-btn" onclick="search(${tabId},gT(${tabId}).q,true)">← Back to results</button>
+      <button class="iframe-btn" onclick="window.open('${url}','_blank','noopener,noreferrer')">Open externally</button>
+    </div>
+    <div class="iframe-loading" id="ifl-${tabId}"><div class="spinner"></div>Loading page...</div>
+  </div>`;
+  document.getElementById('tc').appendChild(pg);
+  document.querySelectorAll('.tpage').forEach(p=>{if(p.id!=='p-'+tabId)p.classList.remove('active')});
+
+  // Try direct iframe first
+  tryIframe(tabId,url);
+}
+
+function tryIframe(tabId,url){
+  const wrap=document.querySelector('#p-'+tabId+' .iframe-wrap');
+  if(!wrap)return;
+
+  const iframe=document.createElement('iframe');
+  iframe.className='iframe-frame';
+  iframe.sandbox='allow-scripts allow-same-origin allow-forms allow-popups';
+  iframe.referrerPolicy='no-referrer';
+
+  let loaded=false,timedOut=false;
+
+  // Timeout — if iframe doesn't load in 5s, try CORS proxy
+  const timer=setTimeout(()=>{
+    if(!loaded){timedOut=true;tryCorsProxy(tabId,url)}
+  },5000);
+
+  iframe.onload=()=>{
+    loaded=true;clearTimeout(timer);
+    const loadingEl=document.getElementById('ifl-'+tabId);
+    if(loadingEl)loadingEl.remove();
+    // Check if actually loaded content (some X-Frame-Options blocks show blank)
+    try{
+      // Can't access cross-origin iframe content, but if it rendered, good enough
+    }catch(e){}
+  };
+
+  iframe.onerror=()=>{
+    if(!timedOut){clearTimeout(timer);tryCorsProxy(tabId,url)}
+  };
+
+  iframe.src=url;
+  const loadingEl=document.getElementById('ifl-'+tabId);
+  if(loadingEl)loadingEl.after(iframe);
+}
+
+function tryCorsProxy(tabId,url){
+  const wrap=document.querySelector('#p-'+tabId+' .iframe-wrap');
+  if(!wrap)return;
+
+  // Remove old loading/iframe
+  const old=wrap.querySelector('.iframe-frame');if(old)old.remove();
+  const loadingEl=document.getElementById('ifl-'+tabId);
+
+  // Try CORS proxy
+  const proxyUrl=CORS_PROXIES[0]+encodeURIComponent(url);
+
+  const iframe=document.createElement('iframe');
+  iframe.className='iframe-frame';
+  iframe.sandbox='allow-scripts allow-same-origin allow-forms allow-popups';
+
+  let loaded=false;
+  const timer=setTimeout(()=>{
+    if(!loaded)showIframeError(tabId,url);
+  },8000);
+
+  iframe.onload=()=>{
+    loaded=true;clearTimeout(timer);
+    if(loadingEl)loadingEl.remove();
+  };
+  iframe.onerror=()=>{
+    clearTimeout(timer);showIframeError(tabId,url);
+  };
+
+  if(loadingEl){loadingEl.innerHTML='<div class="spinner"></div>Trying proxy...';loadingEl.after(iframe)}
+  else wrap.appendChild(iframe);
+  iframe.src=proxyUrl;
+}
+
+function showIframeError(tabId,url){
+  const wrap=document.querySelector('#p-'+tabId+' .iframe-wrap');
+  if(!wrap)return;
+  const old=wrap.querySelector('.iframe-frame');if(old)old.remove();
+  const loadingEl=document.getElementById('ifl-'+tabId);if(loadingEl)loadingEl.remove();
+  const err=document.createElement('div');
+  err.className='iframe-error';
+  err.innerHTML=`<span style="font-size:28px">🚫</span>
+    <div>This site blocked embedding.<br><span style="font-size:9px;color:var(--text-muted)">${esc(dmn(url))} sent X-Frame-Options or CSP headers</span></div>
+    <button onclick="window.open('${url}','_blank','noopener,noreferrer')">Open in new browser tab</button>`;
+  wrap.appendChild(err);
+}
+function rImgs(d,q){const imgs=d?.images||[];if(!imgs.length)return'<div class="nores on"><span>∅</span>No images.</div>';return`<div class="rmeta">${imgs.length} images</div><div class="igrid">${imgs.map((m,i)=>`<div class="icard" style="animation-delay:${i*.025}s" onclick="openResult('${m.link||m.imageUrl}',${aTab})"><img src="${m.thumbnailUrl||m.imageUrl}" loading="lazy" onerror="this.parentElement.style.display='none'"><div class="io"><span>${esc(m.title||'')}</span></div></div>`).join('')}</div>`}
+function rNews(d,q){const n=d?.news||d?.organic||[];if(!n.length)return'<div class="nores on"><span>∅</span>No news.</div>';return`<div class="rmeta">${n.length} articles</div>${n.map((x,i)=>`<div class="ncard" style="animation-delay:${i*.04}s" onclick="openResult('${x.link}',${aTab})">${x.imageUrl?`<div class="nth"><img src="${x.imageUrl}" loading="lazy" onerror="this.parentElement.style.display='none'"></div>`:''}<div class="nbod"><div class="nsrc">${esc(x.source||dmn(x.link||''))}${x.date?` <span class="nt">· ${esc(x.date)}</span>`:''}</div><div class="ntt">${esc(x.title||'')}</div><div class="nsnip">${esc(x.snippet||'')}</div></div></div>`).join('')}`}
+function rVids(d,q){const v=d?.videos||[];if(!v.length)return'<div class="nores on"><span>∅</span>No videos.</div>';return`<div class="rmeta">${v.length} videos</div><div class="vgrid">${v.map((x,i)=>`<div class="vcard" style="animation-delay:${i*.04}s" onclick="openResult('${x.link}',${aTab})"><div class="vth">${x.thumbnailUrl||x.imageUrl?`<img src="${x.thumbnailUrl||x.imageUrl}" loading="lazy">`:''} ${x.duration?`<span class="vdur">${esc(x.duration)}</span>`:''}</div><div class="vinf"><div class="vtit">${esc(x.title||'')}</div><div class="vmet">${esc(x.channel||x.source||'')}${x.date?` · ${esc(x.date)}`:''}</div></div></div>`).join('')}</div>`}
 
 function setST(id,st){const t=gT(id);if(!t)return;t.st=st;t.pg=1;search(id,t.q,true)}
 function setTime(id,val){const t=gT(id);if(!t)return;t.ti=parseInt(val,10);t.pg=1;search(id,t.q,true)}
